@@ -2,7 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.48.0] - 2026-12-04
+
+### Changed
+- **Dependency refresh.** `uv lock --upgrade`: openai 3.60.0 -> 3.63.0, httpx2
+  and httpcore2 2.16.2 -> 2.18.0, ty 0.0.112 -> 1.1.0 (its first stable
+  line), plus transitive patch moves and cryptography 50 -> 51 (pulled in only
+  through `mcp[crypto]`'s pyjwt; nothing here uses it). Hooks: uv-pre-commit
+  0.13.12, ty v1.1.0; ruff stays v0.17.6. No floor or cap changed, and the
+  floors still pass the full suite under `--resolution lowest-direct`.
+  - Nothing adopted: the openai releases add API surface this library does
+    not call, and httpx2 2.18.0's new per-line cap on `iter_lines()` does not
+    reach it, since no call here streams. ty 1.x raises no new findings.
+- `benchmark/uv.lock` keeps its pins, since it takes security updates only.
+  Only its record of the local `datasheetindex` version is corrected
+  (0.47.1 -> 0.48.0).
+- README, "Token economy": with a mid-size model, putting the whole text
+  artifact in the prompt matched the five-tool loop on documents that fit its
+  context (Qwen 3.8 27B, 90 vs 85 of 99 runs) and used fewer prompt tokens
+  summed over turns, since an agent re-sends its conversation every turn.
 
 ### Added
 - **`get_section_text` adds a NOTE on pages that hold a MIN/TYP/MAX table.**
