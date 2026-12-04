@@ -790,9 +790,46 @@ def _continued_tables_recursive(nodes: list[TocNode], text_content: str) -> None
 # "Table 12. Electrical characteristics (VDD = 3.3 V, TA = 25 degC, unless
 # otherwise specified)", which a tighter bound would silently drop.
 _CONTINUATION_RE = re.compile(
-    r"[ \t]*(\S.{2,200}?)[ \t]*\((?:continued|cont\.)\)[ \t]*$",
+    r"[ \t]*(\S.{2,200}?)[ \t]*\((?:continued|cont\.|cont['’]d)\)[ \t]*$",
     re.IGNORECASE,
 )
+
+# Two more publisher wordings, each a whole marker line, so the trailing-anchor
+# argument above still holds for them:
+#
+# - Infineon (PSoC 6, PSC3, SEMPER) prints "Table N" on one line and
+#   "(continued) Title" on the next: the marker *starts* the line.
+# - Espressif writes "Table 2-6 - cont'd from previous page" (caption, dash,
+#   marker) or the bare "Continued from the previous page..." with no title.
+#   The caption is optional but, when present, must be dash-separated, so prose
+#   that merely mentions the previous page mid-sentence does not match.
+#
+# Before these, 258 of the corpus's 341 publisher-marked page breaks were silent.
+_LEADING_CONTINUATION_RE = re.compile(
+    r"[ \t]*\((?:continued|cont\.|cont['’]d)\)[ \t]*(\S.{2,200}?)[ \t]*$",
+    re.IGNORECASE,
+)
+_FROM_PREVIOUS_PAGE_RE = re.compile(
+    r"[ \t]*(?:(\S.{0,200}?)[ \t]+[-–—][ \t]+)?"
+    r"cont(?:inue)?['’]?d[ \t]+from[ \t]+(?:the[ \t]+)?previous[ \t]+page"
+    r"[ \t]*(?:\.+|…)?[ \t]*$",
+    re.IGNORECASE,
+)
+
+
+def _continuation_title(line: str) -> str | None:
+    """The title a continuation marker line names, ``""`` for an untitled
+    marker, or None when the line is not a marker."""
+    for pattern in (
+        _CONTINUATION_RE,
+        _LEADING_CONTINUATION_RE,
+        _FROM_PREVIOUS_PAGE_RE,
+    ):
+        match = pattern.match(line)
+        if match is not None:
+            return " ".join((match.group(1) or "").split())
+    return None
+
 
 # A table that resumes does so at the top of the page, below the running header.
 # Measured across the Infineon and TI datasheets: genuine continuations sit at
@@ -808,7 +845,8 @@ def continuation_at_boundary(text_content: str, page: int) -> list[str]:
     A title is returned when page+1 opens with a continuation marker inside its
     opening block. Returns empty for an out-of-range ``page`` -- ``page < 1``
     (no such boundary exists) or a ``page`` at/after the last one (nothing
-    follows) -- and when page+1 carries no qualifying marker.
+    follows) -- and when page+1 carries no qualifying marker. A marker that
+    names nothing ("Continued from the previous page...") yields ``""``.
 
     Silence is not a completeness claim: content can spill across a page break
     with no marker at all.
@@ -824,10 +862,9 @@ def continuation_at_boundary(text_content: str, page: int) -> list[str]:
     seen: set[str] = set()
     nonblank = [line for line in next_text.splitlines() if line.strip()]
     for line in nonblank[:_OPENING_BLOCK_LINES]:
-        match = _CONTINUATION_RE.match(line)
-        if match is None:
+        title = _continuation_title(line)
+        if title is None:
             continue
-        title = " ".join(match.group(1).split())
         if title not in seen:
             seen.add(title)
             titles.append(title)

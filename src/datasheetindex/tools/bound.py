@@ -388,13 +388,15 @@ def _continuation_notes(text_content: str, start_page: int, end_page: int) -> li
     """
     notes: list[str] = []
     for title in continuation_at_boundary(text_content, start_page - 1):
+        what = f'"{title}", which is' if title else "content"
         notes.append(
-            f'=== NOTE: this range opens inside "{title}", which is '
+            f"=== NOTE: this range opens inside {what} "
             f"continued from page {start_page - 1}. ==="
         )
     for title in continuation_at_boundary(text_content, end_page):
+        what = f'"{title}"' if title else "content on this range's last page"
         notes.append(
-            f'=== NOTE: "{title}" is continued on page {end_page + 1}, '
+            f"=== NOTE: {what} is continued on page {end_page + 1}, "
             f"which is outside this range. ==="
         )
     return notes
