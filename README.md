@@ -99,6 +99,20 @@ those identify the documents these numbers were measured against, so a copy
 fetched today is a different document and may legitimately price differently.
 A re-run should land in the same place; it will not land on the same digits.
 
+**Fewer tokens read is not fewer tokens billed, with a mid-size model.** An
+agent re-sends its conversation on every turn. With Qwen 3.8 27B on a
+33-question A/B (3 repeats), putting the whole text artifact in the prompt
+matched the five-tool loop on documents that fit its context -- 90 vs 85 of
+99 runs, the loop losing five to turn and image limits -- and used fewer
+prompt tokens summed over turns (55K vs 65K) in a fifteenth of the time. The
+tools pay off on documents too long for the context, and with frontier
+models, which take fewer turns: on the same questions Sonnet 5.5 averaged
+about three tool calls and 35K prompt tokens and answered 108 of 108 runs
+correctly. Smaller models were not measured here; an [external
+study](https://aclanthology.org/2026.emnlp-industry.141.pdf) reports
+the agent loop falling behind whole-document input below about 27B
+parameters.
+
 ## Benchmark
 
 [`benchmark/`](./benchmark/) holds the chamber-grounded benchmark that
