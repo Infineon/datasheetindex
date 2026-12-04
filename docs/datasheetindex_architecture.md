@@ -2030,10 +2030,14 @@ churn. On 12 plot-versus-table questions where the note also fires, the effect
 was nil (GPT-5.1 28 -> 28/36, Qwen 27 -> 28/36). Prompt tokens per run rose 7%
 (Sonnet), 19% (Qwen) and 31% (GPT-5.1), the cost of the extra tool call.
 
-Two misses remain that the note cannot fix, because `extract_table_markdown`
-shares them: Microchip's stacked parameter IDs (three IDs printed against four
-value rows), and grouped column headers (`TA = 25°C` / `-40 to 85°C` over
-repeated MIN/MAX pairs) that the markdown flattens to bare MIN/MAX.
+Two misses remain that the note cannot fix. Microchip stacks parameter IDs
+(three IDs printed against four value rows), and `extract_table_markdown`
+stacks them the same way. The other is in the table, not the tool: on the
+SN74HC595 the markdown keeps the grouped header row and puts 8 / 160 / 80 uA
+under the right MAX columns (`TA = 25°C` / `SN54HC595` / `SN74HC595`; spanning
+labels are only split mid-word across cells, since markdown has no colspan).
+The full-temperature column is headed by the part name, so a question about
+the SN74HC595 at 25°C draws models to 80 uA, which page 1 also quotes.
 
 **Known scope, not yet measured: two-label headers.** A `TYP MAX`, `MIN TYP`
 or `MIN MAX` (absolute maximum ratings) header does not fire, though a blank
