@@ -789,8 +789,13 @@ def _continued_tables_recursive(nodes: list[TocNode], text_content: str) -> None
 # parameterised caption repeated on the continuation page, e.g. the 92-char
 # "Table 12. Electrical characteristics (VDD = 3.3 V, TA = 25 degC, unless
 # otherwise specified)", which a tighter bound would silently drop.
+# The marker spellings. Narrower than boilerplate's title-matching set on
+# purpose: a bare "(cont)" is also a pin name (the 555 timer's CONT pin), and
+# here a line that merely ends in one would raise a false page-boundary NOTE.
+_MARKER = r"\((?:continued|cont\.|cont['\u2019]d)\)"
+_MARKER_RE = re.compile(_MARKER, re.IGNORECASE)
 _CONTINUATION_RE = re.compile(
-    r"[ \t]*(\S.{2,200}?)[ \t]*\((?:continued|cont\.|cont['’]d)\)[ \t]*$",
+    rf"[ \t]*(\S.{{2,200}}?)[ \t]*{_MARKER}[ \t]*$",
     re.IGNORECASE,
 )
 
@@ -798,23 +803,28 @@ _CONTINUATION_RE = re.compile(
 # argument above still holds for them:
 #
 # - Infineon (PSoC 6, PSC3, SEMPER) prints "Table N" on one line and
-#   "(continued) Title" on the next: the marker *starts* the line.
+#   "(continued) Title" on the next: the marker *starts* the line. The bare
+#   caption number above it is joined back on (`_BARE_CAPTION_RE`).
 # - Espressif writes "Table 2-6 - cont'd from previous page" (caption, dash,
-#   marker) or the bare "Continued from the previous page..." with no title.
-#   The caption is optional but, when present, must be dash-separated, so prose
-#   that merely mentions the previous page mid-sentence does not match.
+#   marker) or the bare "Cont'd from previous page" with no title. The caption
+#   is optional but, when present, must be dash-separated, and the untitled
+#   form must be capitalised, so prose that merely mentions the previous page
+#   -- mid-sentence or wrapped onto a line of its own -- does not match.
 #
 # Before these, 258 of the corpus's 341 publisher-marked page breaks were silent.
 _LEADING_CONTINUATION_RE = re.compile(
-    r"[ \t]*\((?:continued|cont\.|cont['’]d)\)[ \t]*(\S.{2,200}?)[ \t]*$",
+    rf"[ \t]*{_MARKER}[ \t]*(\S.{{2,200}}?)[ \t]*$",
     re.IGNORECASE,
 )
 _FROM_PREVIOUS_PAGE_RE = re.compile(
-    r"[ \t]*(?:(\S.{0,200}?)[ \t]+[-–—][ \t]+)?"
-    r"cont(?:inue)?['’]?d[ \t]+from[ \t]+(?:the[ \t]+)?previous[ \t]+page"
-    r"[ \t]*(?:\.+|…)?[ \t]*$",
+    r"[ \t]*(?:(\S.{0,200}?)[ \t]+[-\u2013\u2014][ \t]+|(?-i:(?=C)))"
+    r"cont(?:inue)?['\u2019]?d[ \t]+from[ \t]+(?:the[ \t]+)?previous[ \t]+page"
+    r"[ \t]*(?:\.+|\u2026)?[ \t]*$",
     re.IGNORECASE,
 )
+# "(Continued) on next page" points forward: what follows the marker is not a title.
+_FORWARD_POINTER_RE = re.compile(r"(?:on|to)[ \t]+(?:the[ \t]+)?next[ \t]+page", re.I)
+_BARE_CAPTION_RE = re.compile(r"[ \t]*((?:Table|Figure)[ \t]+[\w.-]+)[ \t]*$")
 
 
 def _continuation_title(line: str) -> str | None:
@@ -827,7 +837,10 @@ def _continuation_title(line: str) -> str | None:
     ):
         match = pattern.match(line)
         if match is not None:
-            return " ".join((match.group(1) or "").split())
+            title = " ".join(_MARKER_RE.sub("", match.group(1) or "").split())
+            if _FORWARD_POINTER_RE.match(title):
+                return None
+            return title
     return None
 
 
@@ -861,10 +874,14 @@ def continuation_at_boundary(text_content: str, page: int) -> list[str]:
     titles: list[str] = []
     seen: set[str] = set()
     nonblank = [line for line in next_text.splitlines() if line.strip()]
-    for line in nonblank[:_OPENING_BLOCK_LINES]:
+    opening = nonblank[:_OPENING_BLOCK_LINES]
+    for i, line in enumerate(opening):
         title = _continuation_title(line)
         if title is None:
             continue
+        caption = _BARE_CAPTION_RE.match(opening[i - 1]) if i else None
+        if caption is not None and title and not title.startswith(caption[1]):
+            title = f"{caption[1]} {title}"
         if title not in seen:
             seen.add(title)
             titles.append(title)

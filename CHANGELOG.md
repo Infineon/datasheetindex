@@ -13,9 +13,12 @@ All notable changes to this project will be documented in this file.
   documents, which write `Table 2-6 - cont'd from previous page` or a bare
   `Continued from the previous page...`. JEDEC's trailing `(cont'd)` is also
   accepted. The five-line positional guard is unchanged and applies to every
-  form. An untitled marker produces a note that names "content" instead of a
-  quoted title. Every newly matched line in the corpus was read and is a
-  genuine marker; documents that already fired are unchanged.
+  form. A bare `Table N` line directly above the marker is joined onto the
+  title (`Table 3 Address map for CM4 and CM0+`), which also changes the
+  titles of the older Infineon line-end form. An untitled marker produces a
+  note that names "content" instead of a quoted title. Every newly matched
+  line in the corpus was read and is a genuine marker, and the same page
+  breaks fire before and after the caption join.
 
 ## [0.47.1] - 2026-11-27
 

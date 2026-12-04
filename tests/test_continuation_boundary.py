@@ -46,7 +46,7 @@ def test_infineon_style_marker_fires():
     first = "Table 9\nElectrical characteristics transmitter"
     text = _make_text(first, INFINEON_PAGE_21)
     assert continuation_at_boundary(text, 1) == [
-        "Electrical characteristics transmitter"
+        "Table 9 Electrical characteristics transmitter"
     ]
 
 
@@ -150,7 +150,9 @@ def test_multiple_markers_deduplicated_in_order():
 
 def test_infineon_leading_marker_fires():
     """Infineon prints "Table N" on one line and "(continued) Title" on the
-    next, so the marker *starts* the line (PSoC 6 page 17, as extracted).
+    next, so the marker *starts* the line (PSoC 6 page 17, as extracted). The
+    bare caption number is joined back on, so the title names the table the
+    way its first page did.
     """
     page = (
         "PSoC 6 MCU: CY8C62x8, CY8C62xA\n"
@@ -159,7 +161,7 @@ def test_infineon_leading_marker_fires():
         "Address range Name Use\n"
     )
     text = _make_text("Table 3 Address map for CM4 and CM0+\ndata", page)
-    assert continuation_at_boundary(text, 1) == ["Address map for CM4 and CM0+"]
+    assert continuation_at_boundary(text, 1) == ["Table 3 Address map for CM4 and CM0+"]
 
 
 def test_cont_d_line_end_marker_fires():
@@ -173,7 +175,7 @@ def test_cont_d_line_end_marker_fires():
 
 def test_espressif_caption_cont_d_from_previous_page_fires():
     """ESP32 datasheet page 21: the caption, an en dash, then the marker."""
-    page = "2\nPins\nTable 2-6 – cont’d from previous page\nChip Pin\n"
+    page = "2\nPins\nTable 2-6 \u2013 cont\u2019d from previous page\nChip Pin\n"
     text = _make_text("Table 2-6. Pin mapping\ndata", page)
     assert continuation_at_boundary(text, 1) == ["Table 2-6"]
 
@@ -228,3 +230,25 @@ def test_untitled_marker_gets_a_note_that_names_no_title():
         "=== NOTE: content on this range's last page is continued on page 2, "
         "which is outside this range. ==="
     ]
+
+
+def test_forward_pointing_leading_marker_is_silent():
+    """ "(Continued) on next page" says content goes *on*; it is not a title."""
+    text = _make_text("page one", "(Continued) on next page\nmore")
+    assert continuation_at_boundary(text, 1) == []
+
+
+def test_wrapped_prose_line_starting_with_the_phrase_is_silent():
+    """A wrapped sentence can put the phrase alone on a line. Espressif's
+    untitled marker is always capitalised, prose continuing a sentence is not.
+    """
+    text = _make_text(
+        "page one",
+        "The table is\ncontinued from the previous page.\nmore",
+    )
+    assert continuation_at_boundary(text, 1) == []
+
+
+def test_line_with_both_marker_positions_keeps_a_clean_title():
+    text = _make_text("page one", "(continued) Pin list (continued)\nmore")
+    assert continuation_at_boundary(text, 1) == ["Pin list"]

@@ -114,6 +114,6 @@ def test_real_pdf_infineon_leading_marker_is_detected(tmp_path):
         notes = _notes(tools.get_section_text(16, 16))
 
     assert any(
-        "Address map for CM4 and CM0+" in n and "is continued on page 17" in n
+        "Table 3 Address map for CM4 and CM0+" in n and "is continued on page 17" in n
         for n in notes
     ), notes
