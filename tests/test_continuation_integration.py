@@ -23,6 +23,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from datasheetindex.tools.bound import DatasheetTools
 
 NOTE_PREFIX = "=== NOTE:"
@@ -91,3 +93,27 @@ def test_real_pdf_ordinary_pages_are_silent(pdf_tle9350_path: Path, tmp_path):
         }
 
     assert warned == cut_pages
+
+
+_PSOC = Path(__file__).resolve().parent.parent / (
+    "infineon-psoc-6-mcu-cy8c62x8-cy8c62xa-datasheet-datasheet-en.pdf"
+)
+
+
+@pytest.mark.real_pdf
+def test_real_pdf_infineon_leading_marker_is_detected(tmp_path):
+    """PSoC 6 Table 3 runs from page 16 onto page 17, whose opening block
+    reads "Table 3" / "(continued) Address map for CM4 and CM0+". The marker
+    starts its line, a form the line-end pattern never matched, so every
+    Infineon PSoC / PSC3 / SEMPER continuation was silent through 0.47.1.
+    """
+    if not _PSOC.exists():
+        pytest.skip("bundled PSoC datasheet not present")
+    with DatasheetTools(str(_PSOC)) as tools:
+        tools.build_datasheet(output_dir=str(tmp_path))
+        notes = _notes(tools.get_section_text(16, 16))
+
+    assert any(
+        "Table 3 Address map for CM4 and CM0+" in n and "is continued on page 17" in n
+        for n in notes
+    ), notes

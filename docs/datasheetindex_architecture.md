@@ -1947,6 +1947,35 @@ caption on the continuation page (`Table 12. Electrical characteristics (VDD =
 characters), and a tight bound silently drops them -- a false negative in exactly
 the failure class this signal exists to eliminate.
 
+**Three publisher wordings are recognised, each as a whole marker line.**
+Through 0.47.1 only the line-end form above was, and it missed 258 of the
+corpus's 341 publisher-marked page breaks -- every one in the Infineon PSoC 6,
+PSC3 and SEMPER datasheets and in Espressif's ESP32 documents, while the
+older TLE9350BSJ uses the line-end form and was covered:
+
+| Form | Publisher | Example | Title returned |
+|---|---|---|---|
+| `Title (continued)` / `(cont.)` / `(cont'd)` at line end | TI, Microchip, JEDEC, older Infineon | `6.4 Recommended Operating Conditions (continued)` | text before the marker |
+| `(continued) Title` at line start | Infineon (`Table N` on the line above) | `(continued) Address map for CM4 and CM0+` | text after the marker, as `Table 3 Address map for CM4 and CM0+` |
+| `[Caption - ]cont'd from (the) previous page` | Espressif | `Table 2-6 - cont'd from previous page`, `Continued from the previous page...` | the caption, or `""` |
+
+The leading form does not reopen the trailing-text argument below: it is
+anchored at the line *start*, so prose that happens to contain "(continued)"
+mid-sentence still does not match. The Espressif form's caption is optional
+but must be dash-separated, and without a caption the marker must be
+capitalised, for the same reason -- a sentence that says "continued from the
+previous page", mid-line or wrapped onto a line of its own, is not a marker. A
+bare `Table N` / `Figure N` line directly above a marker of any form is joined
+onto its title, so Infineon titles name the table as its first page did (158 of
+the corpus's titles gain one this way). `(Continued) on next page` points
+forward and is not read as a title. An untitled marker returns
+`""` rather than a guessed title (the line above it is a register caption on
+some pages and `GoBack` navigation text on others), and the note then names
+"content" instead of a quoted title. Every line the three forms newly matched
+across the corpus was read and is a genuine publisher marker. Closing markers
+at the foot of a page (`Continued on the next page...`, `(table continues...)`)
+are not read: each sits opposite an opening marker this signal already sees.
+
 **Silence is not a completeness claim.** Two distinct cases are accepted as
 invisible to this signal, and both are known limitations rather than bugs:
 
