@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **Dependency refresh.** `uv lock --upgrade`: openai 3.60.0 -> 3.63.0, httpx2
+  and httpcore2 2.16.2 -> 2.18.0, ty 0.0.112 -> 1.1.0 (its first stable
+  line), plus transitive patch moves and cryptography 50 -> 51 (pulled in only
+  through `mcp[crypto]`'s pyjwt; nothing here uses it). Hooks: uv-pre-commit
+  0.13.12, ty v1.1.0; ruff stays v0.17.6. No floor or cap changed, and the
+  floors still pass the full suite under `--resolution lowest-direct`.
+  - Nothing adopted: the openai releases add API surface this library does
+    not call, and httpx2 2.18.0's new per-line cap on `iter_lines()` does not
+    reach it, since no call here streams. ty 1.x raises no new findings.
+
 ### Added
 - **`get_section_text` adds a NOTE on pages that hold a MIN/TYP/MAX table.**
   Section text drops a table's empty cells, so the column a value sits in
