@@ -80,7 +80,29 @@ def test_note_names_one_page_in_the_singular():
 
 def test_note_names_several_pages_in_the_plural():
     notes = _column_notes(_make_text(TI_HEADER, TI_HEADER), 1, 2)
-    assert notes[0].startswith("=== NOTE: pages 1, 2 hold a table")
+    assert notes[0].startswith("=== NOTE: pages 1, 2 hold tables with MIN/TYP/MAX")
+    assert "on each of those pages" in notes[0]
+
+
+def test_appended_head_after_a_table_page_is_named():
+    """get_section_text appends the top of end_page + 1 when a section starts
+    partway down it. Those rows are the read's table running on, without a
+    repeated header, so the note must name that page too."""
+    text = _make_text(TI_HEADER, "IQ2 Standby current\n2\nuA\n7 Next Section")
+    notes = _column_notes(text, 1, 1, head="IQ2 Standby current\n2\nuA")
+    assert notes[0].startswith("=== NOTE: pages 1, 2 hold tables")
+
+
+def test_appended_head_with_its_own_header_is_named():
+    text = _make_text("Features", TI_HEADER + "7 Next Section")
+    notes = _column_notes(text, 1, 1, head=TI_HEADER)
+    assert notes[0].startswith("=== NOTE: page 2 holds a table")
+
+
+def test_appended_head_after_a_plain_page_is_silent():
+    text = _make_text("Features", "Applications\n7 Next Section" + TI_HEADER)
+    # The header below the next heading is not part of the appended head.
+    assert _column_notes(text, 1, 1, head="Applications") == []
 
 
 def test_no_header_no_note():

@@ -2007,8 +2007,9 @@ TYP or MAX value from the text but to read that page's markdown table.
 **Detection** (`core/structure.minmax_header_pages`): a `MIN`/`Min` label with
 a `TYP`/`Typ`/`NOM`/`Nom` and a `MAX`/`Max` label within six lines. It is
 case-sensitive and word-bounded, so `Minimum`, `Typical` and `MAX232` do not
-count, and a MIN/MAX-only header (absolute maximum ratings) does not fire,
-since it has no blank-middle-column ambiguity. Across 26 corpus documents it
+count. When `get_section_text` appends the top of the next page (see "Section
+tails on a shared page"), that page is named too if the appended rows carry a
+header or the read's last page does: they are then the same table running on. Across 26 corpus documents it
 fires on 228 of 3,668 pages (6.2%; 0-48 per document, and 2 of the ESP32
 register manual's 784); 30 sampled firing pages were all electrical,
 timing, RF or package-dimension tables.
@@ -2033,6 +2034,19 @@ Two misses remain that the note cannot fix, because `extract_table_markdown`
 shares them: Microchip's stacked parameter IDs (three IDs printed against four
 value rows), and grouped column headers (`TA = 25°C` / `-40 to 85°C` over
 repeated MIN/MAX pairs) that the markdown flattens to bare MIN/MAX.
+
+**Known scope, not yet measured: two-label headers.** A `TYP MAX`, `MIN TYP`
+or `MIN MAX` (absolute maximum ratings) header does not fire, though a blank
+cell is just as ambiguous there. Allowing any two labels adds 128 corpus pages
+to the 228, and the A/B covered three-column tables only; widening it is its
+own measurement.
+
+**Two widenings were measured on the corpus and rejected.** A window that also
+looks back from the MIN line adds 6 pages, half of them plot legends
+(`Max. (125°C)` / `Typ. (25°C)` / `Min. (-40°C)`) and package drawings.
+Carrying the note onto a page the publisher marks as continuing a firing page
+adds 4, three of them `Typical Characteristics (continued)` plot pages: the
+marker continues whatever ends the page, not necessarily the table.
 
 **The wording mirrors the family NOTE**: it names the prohibited action and
 the next step. Do not soften it to a description without re-running the A/B.

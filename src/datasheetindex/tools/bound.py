@@ -47,6 +47,7 @@ from datasheetindex.core.locate import locate_text as locate_text_core
 from datasheetindex.core.structure import (
     continuation_at_boundary,
     find_breadcrumb_for_page,
+    has_minmax_header,
     minmax_header_pages,
 )
 from datasheetindex.core.textfile import (
@@ -380,8 +381,15 @@ def _figure_digest(figures: object) -> dict[str, object]:
     }
 
 
-def _column_notes(text_content: str, start_page: int, end_page: int) -> list[str]:
+def _column_notes(
+    text_content: str, start_page: int, end_page: int, head: str | None = None
+) -> list[str]:
     """One NOTE naming the range's pages that carry a MIN/TYP/MAX header.
+
+    ``head`` is the top of ``end_page + 1`` that ``get_section_text`` appends
+    when a section starts partway down that page. It is named too when it
+    carries a header itself, or when ``end_page`` does: those rows are then
+    that table running on, usually without a repeated header.
 
     Measured 2026-12 (architecture doc, "Column NOTE"): GPT-5.1 placed values
     in the wrong column on 21 of 36 blank-cell questions and read the
@@ -390,15 +398,22 @@ def _column_notes(text_content: str, start_page: int, end_page: int) -> list[str
     next step mirrors the family NOTE, whose negation was measured.
     """
     pages = minmax_header_pages(text_content, start_page, end_page)
+    if head is not None and (
+        has_minmax_header(head) or (pages and pages[-1] == end_page)
+    ):
+        pages.append(end_page + 1)
     if not pages:
         return []
     listed = ", ".join(str(page) for page in pages)
-    where = f"page {listed} holds" if len(pages) == 1 else f"pages {listed} hold"
+    if len(pages) == 1:
+        where, on = f"page {listed} holds a table", "on that page"
+    else:
+        where, on = f"pages {listed} hold tables", "on each of those pages"
     return [
-        f"=== NOTE: {where} a table with MIN/TYP/MAX columns. This text drops "
+        f"=== NOTE: {where} with MIN/TYP/MAX columns. This text drops "
         "empty table cells, so the column a value sits in cannot be read from "
         "it. Do NOT report a MIN, TYP or MAX value from the text below; call "
-        "extract_table_markdown on that page and read the column there. ==="
+        f"extract_table_markdown {on} and read the column there. ==="
     ]
 
 
@@ -1126,10 +1141,13 @@ class DatasheetTools:
             header = f"=== Page {start_page} of {total_pages} ==="
         else:
             header = f"=== Pages {start_page}-{end_page} of {total_pages} ==="
+        headings = self._headings(artifacts)
+        head = None
+        if end_page < total_pages:
+            head = next_page_head(artifacts.text_content, end_page + 1, headings)
         notes = _variant_note(artifacts, start_page, end_page)
         notes += _continuation_notes(artifacts.text_content, start_page, end_page)
-        notes += _column_notes(artifacts.text_content, start_page, end_page)
-        headings = self._headings(artifacts)
+        notes += _column_notes(artifacts.text_content, start_page, end_page, head)
         if end_page < total_pages:
             note = next_page_note(end_page + 1, headings)
             if note is not None:
@@ -1140,10 +1158,8 @@ class DatasheetTools:
             headings,
         )
         parts = [header, *notes, section]
-        if end_page < total_pages:
-            head = next_page_head(artifacts.text_content, end_page + 1, headings)
-            if head is not None:
-                parts.append(head)
+        if head is not None:
+            parts.append(head)
         return "\n".join(parts)
 
     def variant_search_note(

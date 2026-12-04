@@ -18,7 +18,11 @@ from typing import TYPE_CHECKING, Any
 from datasheetindex._scan_worker import init_pool_worker
 from datasheetindex.core.boilerplate import flag_boilerplate
 from datasheetindex.core.engine import find_classic_tables
-from datasheetindex.core.textfile import extract_page_text, extract_section_text
+from datasheetindex.core.textfile import (
+    extract_page_text,
+    extract_section_text,
+    page_texts,
+)
 from datasheetindex.models import TocNode
 
 if TYPE_CHECKING:
@@ -898,7 +902,8 @@ _MID_LABEL_RE = re.compile(r"\b(?:TYP|Typ|NOM|Nom)\b")
 _MAX_LABEL_RE = re.compile(r"\b(?:MAX|Max)\b")
 
 
-def _has_minmax_header(page_text: str) -> bool:
+def has_minmax_header(page_text: str) -> bool:
+    """A MIN label with a TYP/NOM and a MAX label within six lines."""
     lines = page_text.splitlines()
     for i, line in enumerate(lines):
         if _MIN_LABEL_RE.search(line):
@@ -916,8 +921,9 @@ def minmax_header_pages(text_content: str, start_page: int, end_page: int) -> li
     "minimum" and "maximum". Word boundaries keep "Minimum", "Typical" and
     part numbers such as "MAX232" out.
     """
+    texts = page_texts(text_content)
     return [
         page
         for page in range(start_page, end_page + 1)
-        if _has_minmax_header(extract_page_text(text_content, page))
+        if has_minmax_header(texts.get(page, ""))
     ]
