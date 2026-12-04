@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **`get_section_text` adds a NOTE on pages that hold a MIN/TYP/MAX table.**
+  Section text drops a table's empty cells, so the column a value sits in
+  cannot be read from it; the note names those pages and tells the agent to
+  read the column from `extract_table_markdown` instead. Measured on 12
+  blank-cell questions x 3 models x 3 repeats: GPT-5.1 went from 15/36 to
+  29/36, Sonnet 5.5 stayed at 36/36, Qwen 3.8 27B moved 31 -> 28 within
+  run-to-run churn. It fires on 6.2% of corpus pages. Rationale and numbers:
+  architecture doc, "Column NOTE on MIN/TYP/MAX tables".
+
 ### Fixed
 - **`get_section_text`'s page-boundary continuation NOTE now fires on Infineon
   and Espressif datasheets.** It recognised only a trailing `(continued)` /

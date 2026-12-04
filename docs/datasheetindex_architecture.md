@@ -1994,6 +1994,49 @@ page often repeats its headers), and never claims a range is complete.
 This is a different concept from `TocNode.continued_tables`, which keeps its own
 narrower contract: tables captioned `Table N ... (Continued)`.
 
+### Column NOTE on MIN/TYP/MAX tables
+
+Section text is PyMuPDF's block text, and a table's empty cells produce no
+text at all. A row printed `| dVOS/dT | | ±3.5 | 11 | µV/°C |` reads as
+`±3.5`, `11`, `µV/°C`: nothing says the MIN cell was blank, so the agent cannot
+tell which column `±3.5` sits in. `extract_table_markdown` keeps the cell grid.
+`get_section_text` therefore adds one NOTE naming the range's pages whose text
+carries a three-column value header, and tells the agent not to report a MIN,
+TYP or MAX value from the text but to read that page's markdown table.
+
+**Detection** (`core/structure.minmax_header_pages`): a `MIN`/`Min` label with
+a `TYP`/`Typ`/`NOM`/`Nom` and a `MAX`/`Max` label within six lines. It is
+case-sensitive and word-bounded, so `Minimum`, `Typical` and `MAX232` do not
+count, and a MIN/MAX-only header (absolute maximum ratings) does not fire,
+since it has no blank-middle-column ambiguity. Across 26 corpus documents it
+fires on 228 of 3,668 pages (6.2%; 0-48 per document, and 2 of the ESP32
+register manual's 784); 30 sampled firing pages were all electrical,
+timing, RF or package-dimension tables.
+
+**Measured, 2026-12** (36-question A/B, three models, three repeats; harness
+and results are local, under `.superpowers/research/trials/ab/`): on 12
+questions asking for a row's MIN/TYP/MAX with at least one blank cell,
+
+| Model | Without the note | With it | Runs reading the markdown table |
+|---|---|---|---|
+| GPT-5.1 | 15/36 | 29/36 | 14/72 -> 58/72 |
+| Qwen 3.8 27B | 31/36 | 28/36 (1 gateway error) | 55/72 -> 69/72 |
+| Sonnet 5.5 | 36/36 | 36/36 | 1/72 -> 16/72 |
+
+Qwen already read the markdown table on most runs and its misses in both arms
+came after reading it, so the note cannot help it; its change is run-to-run
+churn. On 12 plot-versus-table questions where the note also fires, the effect
+was nil (GPT-5.1 28 -> 28/36, Qwen 27 -> 28/36). Prompt tokens per run rose 7%
+(Sonnet), 19% (Qwen) and 31% (GPT-5.1), the cost of the extra tool call.
+
+Two misses remain that the note cannot fix, because `extract_table_markdown`
+shares them: Microchip's stacked parameter IDs (three IDs printed against four
+value rows), and grouped column headers (`TA = 25°C` / `-40 to 85°C` over
+repeated MIN/MAX pairs) that the markdown flattens to bare MIN/MAX.
+
+**The wording mirrors the family NOTE**: it names the prohibited action and
+the next step. Do not soften it to a description without re-running the A/B.
+
 ### Section tails on a shared page
 
 Page ranges tile the document (see "Computing `end_page`"), so a section ends on

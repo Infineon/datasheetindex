@@ -31,7 +31,13 @@ NOTE_PREFIX = "=== NOTE:"
 
 
 def _notes(section_text: str) -> list[str]:
-    return [line for line in section_text.splitlines() if line.startswith(NOTE_PREFIX)]
+    """Continuation notes only: these pages also carry MIN/TYP/MAX tables,
+    whose column note is pinned in test_column_note.py."""
+    return [
+        line
+        for line in section_text.splitlines()
+        if line.startswith(NOTE_PREFIX) and "MIN/TYP/MAX" not in line
+    ]
 
 
 def test_real_pdf_tail_cut_is_detected(pdf_tle9350_path: Path, tmp_path):
