@@ -47,6 +47,8 @@ from datasheetindex.core.locate import locate_text as locate_text_core
 from datasheetindex.core.structure import (
     continuation_at_boundary,
     find_breadcrumb_for_page,
+    has_minmax_header,
+    minmax_header_pages,
 )
 from datasheetindex.core.textfile import (
     TextSearchMatch,
@@ -377,6 +379,42 @@ def _figure_digest(figures: object) -> dict[str, object]:
         "pages": pages[:_MANIFEST_FIGURE_PAGES],
         "truncated": len(pages) > _MANIFEST_FIGURE_PAGES,
     }
+
+
+def _column_notes(
+    text_content: str, start_page: int, end_page: int, head: str | None = None
+) -> list[str]:
+    """One NOTE naming the range's pages that carry a MIN/TYP/MAX header.
+
+    ``head`` is the top of ``end_page + 1`` that ``get_section_text`` appends
+    when a section starts partway down that page. It is named too when it
+    carries a header itself, or when ``end_page`` does: those rows are then
+    that table running on, usually without a repeated header.
+
+    Measured 2026-12 (architecture doc, "Column NOTE"): GPT-5.1 placed values
+    in the wrong column on 21 of 36 blank-cell questions and read the
+    markdown table on almost none of them; with this note it read it on most
+    runs and the misses fell to 7. Naming the prohibited action and the
+    next step mirrors the family NOTE, whose negation was measured.
+    """
+    pages = minmax_header_pages(text_content, start_page, end_page)
+    if head is not None and (
+        has_minmax_header(head) or (pages and pages[-1] == end_page)
+    ):
+        pages.append(end_page + 1)
+    if not pages:
+        return []
+    listed = ", ".join(str(page) for page in pages)
+    if len(pages) == 1:
+        where, on = f"page {listed} holds a table", "on that page"
+    else:
+        where, on = f"pages {listed} hold tables", "on each of those pages"
+    return [
+        f"=== NOTE: {where} with MIN/TYP/MAX columns. This text drops "
+        "empty table cells, so the column a value sits in cannot be read from "
+        "it. Do NOT report a MIN, TYP or MAX value from the text below; call "
+        f"extract_table_markdown {on} and read the column there. ==="
+    ]
 
 
 def _continuation_notes(text_content: str, start_page: int, end_page: int) -> list[str]:
@@ -1060,7 +1098,7 @@ class DatasheetTools:
 
         1. A position header: ``=== Page X of N ===`` for a single-page read,
            ``=== Pages X-Y of N ===`` for a multi-page range.
-        2. Zero or more ``=== NOTE: ... ===`` lines, of two kinds. The first,
+        2. Zero or more ``=== NOTE: ... ===`` lines, of three kinds. The first,
            when the datasheet covers a product family, says the text may
            describe the family rather than one part and names likely comparison,
            selection, ordering, or nomenclature sections; it is
@@ -1068,7 +1106,11 @@ class DatasheetTools:
            are emitted when the requested range cuts content the publisher
            marked as continuing onto an adjacent page, at the head of the
            range, the tail, or both; either boundary can carry more than one
-           marker (e.g. a page opening with two continued tables). The ``===``
+           marker (e.g. a page opening with two continued tables). The last,
+           when pages in the range carry a MIN/TYP/MAX column header, names
+           them and sends the agent to ``extract_table_markdown``: this text
+           drops empty table cells, so a value's column cannot be read from
+           it. The ``===``
            wrapper is what marks the line as tool framing rather than document
            content: real datasheets sometimes contain their own literal
            ``NOTE:`` lines in body text.
@@ -1099,9 +1141,13 @@ class DatasheetTools:
             header = f"=== Page {start_page} of {total_pages} ==="
         else:
             header = f"=== Pages {start_page}-{end_page} of {total_pages} ==="
+        headings = self._headings(artifacts)
+        head = None
+        if end_page < total_pages:
+            head = next_page_head(artifacts.text_content, end_page + 1, headings)
         notes = _variant_note(artifacts, start_page, end_page)
         notes += _continuation_notes(artifacts.text_content, start_page, end_page)
-        headings = self._headings(artifacts)
+        notes += _column_notes(artifacts.text_content, start_page, end_page, head)
         if end_page < total_pages:
             note = next_page_note(end_page + 1, headings)
             if note is not None:
@@ -1112,10 +1158,8 @@ class DatasheetTools:
             headings,
         )
         parts = [header, *notes, section]
-        if end_page < total_pages:
-            head = next_page_head(artifacts.text_content, end_page + 1, headings)
-            if head is not None:
-                parts.append(head)
+        if head is not None:
+            parts.append(head)
         return "\n".join(parts)
 
     def variant_search_note(

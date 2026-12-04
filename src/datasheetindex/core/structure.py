@@ -18,7 +18,11 @@ from typing import TYPE_CHECKING, Any
 from datasheetindex._scan_worker import init_pool_worker
 from datasheetindex.core.boilerplate import flag_boilerplate
 from datasheetindex.core.engine import find_classic_tables
-from datasheetindex.core.textfile import extract_page_text, extract_section_text
+from datasheetindex.core.textfile import (
+    extract_page_text,
+    extract_section_text,
+    page_texts,
+)
 from datasheetindex.models import TocNode
 
 if TYPE_CHECKING:
@@ -886,3 +890,40 @@ def continuation_at_boundary(text_content: str, page: int) -> list[str]:
             seen.add(title)
             titles.append(title)
     return titles
+
+
+# A MIN, a TYP (or NOM) and a MAX column label within this many lines of each
+# other is a three-column value header. Section text drops a table's empty
+# cells, so on such a page the column a value sits in cannot be read from the
+# text -- the 2026-12 A/B behind the column NOTE (architecture doc).
+_COLUMN_HEADER_WINDOW = 6
+_MIN_LABEL_RE = re.compile(r"\b(?:MIN|Min)\b")
+_MID_LABEL_RE = re.compile(r"\b(?:TYP|Typ|NOM|Nom)\b")
+_MAX_LABEL_RE = re.compile(r"\b(?:MAX|Max)\b")
+
+
+def has_minmax_header(page_text: str) -> bool:
+    """A MIN label with a TYP/NOM and a MAX label within six lines."""
+    lines = page_text.splitlines()
+    for i, line in enumerate(lines):
+        if _MIN_LABEL_RE.search(line):
+            window = "\n".join(lines[i : i + _COLUMN_HEADER_WINDOW])
+            if _MID_LABEL_RE.search(window) and _MAX_LABEL_RE.search(window):
+                return True
+    return False
+
+
+def minmax_header_pages(text_content: str, start_page: int, end_page: int) -> list[int]:
+    """Pages in the range whose text carries a MIN / TYP-or-NOM / MAX header.
+
+    Case-sensitive on purpose: the labels are printed upper-case (TI, Bosch,
+    Espressif) or capitalised (Infineon, Microchip), while prose says
+    "minimum" and "maximum". Word boundaries keep "Minimum", "Typical" and
+    part numbers such as "MAX232" out.
+    """
+    texts = page_texts(text_content)
+    return [
+        page
+        for page in range(start_page, end_page + 1)
+        if has_minmax_header(texts.get(page, ""))
+    ]
