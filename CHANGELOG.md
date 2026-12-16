@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- Architecture doc, "The agent's ToC is indented text": a GPT-6 Luna
+  replication (navigation 36 vs 36 of 36, table questions 99 vs 95 of 108,
+  21-30% fewer prompt tokens with text), a corrected GPT-5.1 table score (89,
+  not 90; the A/B grader passed PSoC 6 answers that swap flash and SRAM), and
+  a legend hint toward `extract_table_markdown` that was tested and not
+  adopted: it helped only GPT-5.1, which is being retired.
+
 ## [0.49.0] - 2026-12-16
 
 ### Changed

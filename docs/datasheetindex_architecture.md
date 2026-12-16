@@ -1614,14 +1614,17 @@ cache, both arms of a question run back to back in random order):
 | Set | Model | JSON -> text correct | Prompt tokens / question |
 |---|---|---|---|
 | 36 table questions, 20 docs | Sonnet 5.5 | 108 -> 108 /108 | 38.1K -> 32.1K |
-| | GPT-5.1 | 94 -> 90 /108 | 35.0K -> 26.1K |
+| | GPT-5.1 | 94 -> 89 /108 | 35.0K -> 26.1K |
 | | Qwen 3.8 27B | 98 -> 97 /108 | 65.3K -> 55.6K |
+| | GPT-6 Luna (replication) | 99 -> 95 /108 | 41.8K -> 33.0K |
 | 12 navigation questions, 5 docs of 248-784 pages | Sonnet 5.5 | 36 -> 36 /36 | 55.8K -> 37.8K |
 | | GPT-5.1 | 34 -> 35 /36 | 57.0K -> 36.6K |
 | | Qwen 3.8 27B | 33 -> 35 /36 | 88.9K -> 83.8K |
+| | GPT-6 Luna (replication) | 36 -> 36 /36 | 55.7K -> 38.7K |
 
-That is 403 against 401 of 432. On the table set GPT-5.1's paired runs
-flipped 9 against 5 (sign test p ~ 0.42) and Qwen's 6 against 5. The answer
+For the three original models that is 403 against 400 of 432. On the table
+set GPT-5.1's paired runs flipped 10 against 5 (sign test p ~ 0.30) and Qwen's
+6 against 5. The answer
 page was reached as often in both arms, and the misses were columns misread on
 the right page. The navigation questions were written for this test: each
 answer sits deep in a large document's outline, and most have a nearby wrong
@@ -1633,6 +1636,33 @@ run per arm that hit the turn limit while re-calling `build_datasheet`, which
 Qwen also does with JSON. Qwen saves the least because it reads the most page
 text, so the ToC is a smaller part of its prompt. Turns per question did not
 change (within 0.2 in every cell).
+
+The GPT-6 Luna rows are a replication run after 0.49.0 shipped, because GPT-5.1
+is being retired: the JSON arm restores the pre-0.49 single JSON block, and the
+text arm is the shipped one, which includes the fix that keeps a continued-table
+caption with a newline on one line. Grading it exposed a grader error on the
+PSoC 6 per-part question that the earlier numbers had absorbed: the pattern
+accepted answers that swap flash and SRAM and rejected "1,024 KB". Fixed, it
+changed six verdicts across every A/B run so far, which is why GPT-5.1's text
+score above is 89, not the 90 first published.
+
+Pooled over both GPT models the table set then leaned toward JSON (text broke
+15 paired runs and fixed 6, p ~ 0.08). The text-arm misses had a common shape,
+an answer read from `get_section_text` without `extract_table_markdown` (NE555
+read 15 mA for 10 mA; PSoC 6 swapped flash and SRAM), and every model called
+`extract_table_markdown` in 3-5 fewer runs out of 108. So a variant legend was
+tested, `tables=N = number of tables (read table values with
+extract_table_markdown, not section text)`, against JSON on the table set (432
+runs). GPT-5.1 went from 87 to 96 of 108, calling `extract_table_markdown` in
+74 runs against 52; GPT-6 Luna stayed at 96 against 96, with 71 against 72.
+
+**It was not adopted.** Its whole effect is on GPT-5.1, the model being
+retired, and GPT-6 Luna ties across JSON, plain text and the hint. The same
+run also shows how noisy one arm is: GPT-5.1's JSON arm scored 94 in the first
+experiment and 87 in this one, under an identical condition, so the earlier
+GPT lean toward JSON is within run-to-run variation as well. Reopen the hint
+only if a model actually in use skips `extract_table_markdown` and misreads a
+table from section text.
 
 `search_text` also carries the text-layer limitation on **both** surfaces its
 consumer reads: in the tool description, and — when a search returns nothing on
