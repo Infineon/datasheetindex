@@ -603,6 +603,40 @@ def test_agent_toc_lines_render_every_field():
     ]
 
 
+def test_agent_toc_lines_keep_each_section_on_one_line():
+    """A newline inside a value must not start a phantom top-level section.
+
+    Continued-table captions carry them on real documents: ATmega328's
+    ``'Table 21-5.\\nStatus Codes for Slave Receiver Mode'``.
+    """
+    from datasheetindex.tools.defs import _agent_toc_lines
+
+    toc = [
+        {
+            "title": "21 TWI",
+            "start_page": 230,
+            "end_page": 233,
+            "nodes": [
+                {
+                    "title": "21.7 Modes",
+                    "start_page": 231,
+                    "end_page": 233,
+                    "continued_tables": [
+                        "Table 21-5.\nStatus Codes for Slave Receiver Mode"
+                    ],
+                    "boilerplate_category": "ordering\n",
+                    "note": "a\nb",
+                }
+            ],
+        }
+    ]
+    assert _agent_toc_lines(toc) == [
+        "21 TWI | p.230-233",
+        "  21.7 Modes | p.231-233 | continued: Table 21-5. Status Codes for "
+        'Slave Receiver Mode | boilerplate: ordering | note="a\\nb"',
+    ]
+
+
 def test_agent_manifest_blocks_keep_the_json_whole():
     """Block 0 parses as the manifest; only a non-empty ToC moves out of it."""
     from datasheetindex.tools.defs import _agent_manifest_blocks

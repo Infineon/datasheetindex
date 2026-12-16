@@ -161,22 +161,34 @@ _AGENT_TOC_RENDERED_FIELDS = frozenset(
 )
 
 
+def _one_line(value: object) -> str:
+    """``value`` as text with every run of whitespace, newlines included, as one space.
+
+    A rendered value must not break its line: a newline would start what reads
+    as a new, unindented section. Titles and continued-table captions both
+    carry them (ATmega328's ``'Table 21-5.\\nStatus Codes for ...'``).
+    """
+    return " ".join(str(value).split())
+
+
 def _agent_toc_lines(nodes: list[dict[str, Any]], depth: int = 0) -> list[str]:
     """Render a slimmed ToC as one line per section, two spaces a level.
 
     ``Title | p.5-7 | tables=2 | continued: Table 3 | boilerplate: legal``.
+    Unknown fields are JSON-encoded, which escapes their newlines.
     """
     lines = []
     for node in nodes:
         start, end = node.get("start_page"), node.get("end_page")
         pages = f"p.{start}" if end is None or end == start else f"p.{start}-{end}"
-        parts = [" ".join(str(node.get("title", "")).split()), pages]
+        parts = [_one_line(node.get("title", "")), pages]
         if node.get("table_count"):
             parts.append(f"tables={node['table_count']}")
         if node.get("continued_tables"):
-            parts.append("continued: " + "; ".join(node["continued_tables"]))
+            continued = "; ".join(_one_line(t) for t in node["continued_tables"])
+            parts.append("continued: " + continued)
         if node.get("boilerplate_category"):
-            parts.append(f"boilerplate: {node['boilerplate_category']}")
+            parts.append("boilerplate: " + _one_line(node["boilerplate_category"]))
         for key in sorted(node.keys() - _AGENT_TOC_RENDERED_FIELDS):
             parts.append(f"{key}={json.dumps(node[key], ensure_ascii=False)}")
         lines.append("  " * depth + " | ".join(parts))
