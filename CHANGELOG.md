@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.49.0] - 2026-12-16
 
 ### Changed
 - **`build_datasheet` sends the agent's ToC as indented text, not JSON.** The
@@ -32,6 +32,9 @@ All notable changes to this project will be documented in this file.
     httpx2 2.18.1's TLS fixes are in `httpcore2` for Python 3.11/3.12, below
     this project's 3.13 floor, and ty 1.4 raises no new findings in the
     default environment.
+- `benchmark/uv.lock` keeps its pins, since it takes security updates only.
+  Only its record of the local `datasheetindex` version is corrected
+  (0.48.0 -> 0.49.0).
 - `docs/token-economy.md` and the README's token-economy table are
   re-measured: the median first answer is 3,064 tokens (was 4,293), 10.6x
   cheaper than the document (was 7.3x).
