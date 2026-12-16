@@ -1591,6 +1591,49 @@ not adopted, because agents already read narrowly (largest read 47K
 characters, most under 10K) and the context was being filled by the manifest
 ToC instead.
 
+**The agent's ToC is indented text.** Since the slim manifest, the ToC is
+sent after the manifest JSON as a second text block, one section per line:
+`Title | p.START-END | tables=N | continued: ... | boilerplate: ...`, two
+spaces of indent per nesting level, under a one-line legend
+(`tools/defs.py:_agent_manifest_blocks`). Only the fields that are set are
+shown, and a field the renderer does not know is appended as `key=<json>`, so
+the denylist above stays the one place a field is cut. The idea comes from
+PageIndex, whose outline API defaults to this kind of text format and claims
+it takes about half the tokens of the JSON list (v0.8.5-v0.8.6, 2026-12). On
+our slim ToC the text is 0.51-0.62x the JSON's characters across 14 corpus
+documents, because JSON repeats every key name and quote on every node.
+
+Block 0 is still the whole manifest JSON minus `toc`, so a host that parses it
+keeps working; an empty ToC stays in the JSON, next to the `hint` that
+explains it. The tool description was deliberately left as it was: the A/B
+ran with it unchanged, and the legend says what the fields are.
+
+Measured on 2026-12-16 with the A/B harness (each arm with its own artifact
+cache, both arms of a question run back to back in random order):
+
+| Set | Model | JSON -> text correct | Prompt tokens / question |
+|---|---|---|---|
+| 36 table questions, 20 docs | Sonnet 5.5 | 108 -> 108 /108 | 38.1K -> 32.1K |
+| | GPT-5.1 | 94 -> 90 /108 | 35.0K -> 26.1K |
+| | Qwen 3.8 27B | 98 -> 97 /108 | 65.3K -> 55.6K |
+| 12 navigation questions, 5 docs of 248-784 pages | Sonnet 5.5 | 36 -> 36 /36 | 55.8K -> 37.8K |
+| | GPT-5.1 | 34 -> 35 /36 | 57.0K -> 36.6K |
+| | Qwen 3.8 27B | 33 -> 35 /36 | 88.9K -> 83.8K |
+
+That is 403 against 401 of 432. On the table set GPT-5.1's paired runs
+flipped 9 against 5 (sign test p ~ 0.42) and Qwen's 6 against 5. The answer
+page was reached as often in both arms, and the misses were columns misread on
+the right page. The navigation questions were written for this test: each
+answer sits deep in a large document's outline, and most have a nearby wrong
+answer (RP2040's 4 kB of USB DPSRAM against its 3,840 usable bytes, ATmega328's
+13 ADC cycles against 25 for the first conversion). Their misses were five
+reads of the ATmega328 EEPROM erase-and-write time (3.3 ms, Table 7-2) for
+the write-only time (1.8 ms, Table 7-1), four of them with JSON, and one Qwen
+run per arm that hit the turn limit while re-calling `build_datasheet`, which
+Qwen also does with JSON. Qwen saves the least because it reads the most page
+text, so the ToC is a smaller part of its prompt. Turns per question did not
+change (within 0.2 in every cell).
+
 `search_text` also carries the text-layer limitation on **both** surfaces its
 consumer reads: in the tool description, and — when a search returns nothing on
 a document that holds raster regions — as a `note` on the result itself. The

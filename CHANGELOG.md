@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **`build_datasheet` sends the agent's ToC as indented text, not JSON.** The
+  manifest stays a JSON text block, minus `toc`; a non-empty ToC follows as a
+  second text block, one section per line (`Title | p.5-7 | tables=2 |
+  boilerplate: legal`, two spaces of indent per level, a one-line legend). The
+  fields are those of the slim ToC from 0.47.0. Measured over 864 runs (48
+  questions, 3 models, 3 repeats): 403/432 correct with JSON against 401/432
+  with text, with every miss read by hand, while prompt tokens per question
+  fell 16-36% for Sonnet 5.5 and GPT-5.1 and 6-15% for Qwen 3.8 27B. On the
+  corpus the manifest is 37-40% smaller on large documents (PIC16F887 27.5K
+  -> 16.9K tokens). The Python API, `get_artifact_manifest()` and the ToC
+  JSON artifact are unchanged.
+  - **Host note:** a `build_datasheet` result now carries two text blocks when
+    the document has a ToC. Block 0 still parses as the manifest JSON, but it
+    no longer has a `toc` key; read the ToC from `get_artifact_manifest()` or
+    the JSON at `json_path`.
+- `docs/token-economy.md` and the README's token-economy table are
+  re-measured: the median first answer is 3,064 tokens (was 4,293), 10.6x
+  cheaper than the document (was 7.3x).
+
 ## [0.48.0] - 2026-12-04
 
 ### Changed

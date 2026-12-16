@@ -485,14 +485,13 @@ def test_manifest_has_no_hint_when_toc_is_present(tmp_path):
     doc.close()
     defs = _defs_by_name()
 
-    manifest = json.loads(
-        _run(defs["build_datasheet"].handler, {"pdf_source": str(pdf)})["content"][0][
-            "text"
-        ]
-    )
+    content = _run(defs["build_datasheet"].handler, {"pdf_source": str(pdf)})["content"]
+    manifest = json.loads(content[0]["text"])
 
-    assert manifest["toc"] != []
     assert "hint" not in manifest
+    # A non-empty ToC travels as its own text block, not as a JSON key.
+    assert "toc" not in manifest
+    assert content[1]["text"].splitlines()[1] == "Absolute maximum ratings | p.1"
 
 
 def _nested_toc_pdf(path):
@@ -537,11 +536,8 @@ def test_agent_manifest_toc_drops_derivable_and_bulky_fields(tmp_path):
     _nested_toc_pdf(pdf)
     defs = _defs_by_name()
 
-    manifest = json.loads(
-        _run(defs["build_datasheet"].handler, {"pdf_source": str(pdf)})["content"][0][
-            "text"
-        ]
-    )
+    content = _run(defs["build_datasheet"].handler, {"pdf_source": str(pdf)})["content"]
+    manifest = json.loads(content[0]["text"])
     full = json.loads(
         open(manifest["json_path"], encoding="utf-8").read()  # noqa: SIM115
     )["toc"]
@@ -559,19 +555,66 @@ def test_agent_manifest_toc_drops_derivable_and_bulky_fields(tmp_path):
     assert dropped <= present, dropped - present
     assert any(n.get("table_count") == 0 for n in _walk(full))
 
-    nodes = list(_walk(manifest["toc"]))
-    assert [n["title"] for n in nodes] == [
+    assert len(content) == 2
+    legend, *lines = content[1]["text"].splitlines()
+    assert legend.startswith("toc (")
+    assert [line.split(" | ")[0] for line in lines] == [
         "1 Electrical characteristics",
-        "1.1 Supply",
+        "  1.1 Supply",
         "2 Revision history",
     ]
-    assert manifest["toc"][0]["nodes"][0]["title"] == "1.1 Supply"
-    for node in nodes:
-        assert not dropped & node.keys(), node
-        assert {"start_page", "end_page"} <= node.keys()
-        assert node.get("table_count", 1) > 0
+    for line in lines:
+        assert not any(field in line for field in dropped), line
+        assert "tables=0" not in line
     # Judgement signals still reach the agent.
-    assert manifest["toc"][1]["boilerplate_category"] == "revision"
+    assert lines[2].endswith(" | boilerplate: revision")
+
+
+def test_agent_toc_lines_render_every_field():
+    """One line a section: title, pages, then only the signals that are set."""
+    from datasheetindex.tools.defs import _agent_toc_lines
+
+    toc = [
+        {
+            "title": "1  Electrical\ncharacteristics",
+            "start_page": 5,
+            "end_page": 7,
+            "table_count": 2,
+            "continued_tables": ["Table 3", "Table 4"],
+            "summary": 'Supply "rails"',
+            "nodes": [
+                {"title": "1.1 Supply", "start_page": 6, "end_page": 6},
+                {"title": "1.2 Timing", "start_page": 7, "end_page": None},
+            ],
+        },
+        {
+            "title": "2 Legal",
+            "start_page": 8,
+            "end_page": 8,
+            "boilerplate_category": "legal",
+        },
+    ]
+    assert _agent_toc_lines(toc) == [
+        "1 Electrical characteristics | p.5-7 | tables=2 | "
+        'continued: Table 3; Table 4 | summary="Supply \\"rails\\""',
+        "  1.1 Supply | p.6",
+        "  1.2 Timing | p.7",
+        "2 Legal | p.8 | boilerplate: legal",
+    ]
+
+
+def test_agent_manifest_blocks_keep_the_json_whole():
+    """Block 0 parses as the manifest; only a non-empty ToC moves out of it."""
+    from datasheetindex.tools.defs import _agent_manifest_blocks
+
+    toc = [{"title": "A", "start_page": 1, "end_page": 2}]
+    json_block, toc_block = _agent_manifest_blocks({"total_pages": 2, "toc": toc})
+    assert json.loads(json_block) == {"total_pages": 2}
+    assert toc_block.splitlines()[1:] == ["A | p.1-2"]
+
+    # No ToC: one block, and the empty list stays beside the hint explaining it.
+    empty = {"total_pages": 2, "toc": [], "hint": "search"}
+    assert _agent_manifest_blocks(empty) == [json.dumps(empty)]
 
 
 def test_python_manifest_keeps_the_full_toc(tmp_path):

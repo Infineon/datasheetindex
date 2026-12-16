@@ -219,7 +219,7 @@ def measure_document(
     the published ones.
     """
     from datasheetindex import DatasheetTools
-    from datasheetindex.tools.defs import _agent_manifest
+    from datasheetindex.tools.defs import _agent_manifest, _agent_manifest_blocks
 
     pdf_path = Path(pdf_path)
     notes: list[str] = []
@@ -238,7 +238,9 @@ def measure_document(
         # are a handful of tokens and the agent really is sent them, so they
         # stay in the count rather than being trimmed to make the number look
         # tidier.
-        manifest_tokens = encode(json.dumps(manifest, ensure_ascii=False))
+        manifest_tokens = sum(
+            encode(block) for block in _agent_manifest_blocks(manifest)
+        )
         full_tokens = encode(artifacts.text_content)
         raw_pages = manifest.get("total_pages")
         pages = raw_pages if isinstance(raw_pages, int) else 0
@@ -449,8 +451,8 @@ def render_markdown(
         "",
         "**The two ratios answer different questions.** The first answer pays "
         "for the map as well as the section, and on large documents the map "
-        "is most of the cost: for a 322-page datasheet it is 27K of a "
-        "28K-token first answer, though only 15% of the document. Every "
+        "is most of the cost: for a 322-page datasheet it is 17K of an "
+        "18K-token first answer, though only 9% of the document. Every "
         "question after it about "
         "the same part pays for a section alone, which is where the ratio "
         "gets large. An agent that asks one thing and leaves sees the first "

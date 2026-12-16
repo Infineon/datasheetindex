@@ -59,11 +59,11 @@ credentials. Full results, per document, are in
 | Median across the corpus | |
 |---|---|
 | Whole document in context | 33,973 tokens |
-| First answer (map + one section) | 4,293 tokens |
-| Every further answer about the same part | 760 tokens |
-| First answer vs. the document | **7.3x** cheaper |
-| Further answer vs. the document | **47x** cheaper |
-| Build | ~5s cold, 0.01s warm (cached artifact) |
+| First answer (map + one section) | 3,064 tokens |
+| Every further answer about the same part | 777 tokens |
+| First answer vs. the document | **10.6x** cheaper |
+| Further answer vs. the document | **45x** cheaper |
+| Build | ~6s cold, 0.02s warm (cached artifact) |
 
 Each ratio is the **median of the per-document ratios**, so it is deliberately
 not the quotient of the two token medians above: every document is priced on
