@@ -20,6 +20,18 @@ All notable changes to this project will be documented in this file.
     the document has a ToC. Block 0 still parses as the manifest JSON, but it
     no longer has a `toc` key; read the ToC from `get_artifact_manifest()` or
     the JSON at `json_path`.
+- **Dependency refresh.** `uv lock --upgrade`: openai 3.63.0 -> 3.71.0,
+  httpx2 and httpcore2 2.18.0 -> 2.18.1, claude-agent-sdk 0.2.189 -> 0.2.195,
+  ty 1.1.0 -> 1.4.0, ruff 0.17.6 -> 0.17.7, plus transitive moves including
+  two majors that only `mcp` and `onnxruntime` use: sse-starlette 3.7.1 ->
+  4.0.1 (its SSE close handler now runs to completion; nothing here imports
+  it) and flatbuffers 25.12.19 -> 26.12.11. Hooks: uv-pre-commit 0.13.16,
+  ruff v0.17.7, ty v1.4.0. No floor or cap changed.
+  - Nothing adopted: the openai releases add API surface this library does
+    not call (the one breaking change, in 3.64.0, is to storage providers),
+    httpx2 2.18.1's TLS fixes are in `httpcore2` for Python 3.11/3.12, below
+    this project's 3.13 floor, and ty 1.4 raises no new findings in the
+    default environment.
 - `docs/token-economy.md` and the README's token-economy table are
   re-measured: the median first answer is 3,064 tokens (was 4,293), 10.6x
   cheaper than the document (was 7.3x).
