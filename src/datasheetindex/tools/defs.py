@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -125,17 +125,99 @@ def _agent_toc(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _agent_manifest(tools: DatasheetTools) -> dict[str, object]:
-    """The manifest exactly as ``build_datasheet`` sends it to the agent.
+    """The manifest ``build_datasheet`` sends, with the ToC slimmed.
 
-    One function so the handler and ``scripts/token_economy.py`` cannot drift:
-    the study prices what the agent is really sent, not the Python API's
-    fuller manifest.
+    Still a dict with ``toc`` as a list; :func:`_agent_manifest_blocks` turns it
+    into the text the agent actually receives.
     """
     manifest = tools.get_artifact_manifest()
     toc = manifest.get("toc")
     if isinstance(toc, list):
         manifest["toc"] = _agent_toc(toc)
     return manifest
+
+
+#: Heads the ToC text block. The lines are readable without it; it is there so
+#: that no ``|`` field is left to guess.
+_AGENT_TOC_LEGEND = (
+    "toc (one section per line; indent = nesting; p.START-END = page range "
+    "for get_section_text; tables=N = number of tables; continued: = tables "
+    "marked '(continued)' in the section; boilerplate: = category):"
+)
+
+#: The fields :func:`_agent_toc_lines` renders by name. Anything else a node
+#: carries is appended as ``key=<json>``, so the denylist above stays the only
+#: place a field is cut.
+_AGENT_TOC_RENDERED_FIELDS = frozenset(
+    {
+        "title",
+        "start_page",
+        "end_page",
+        "table_count",
+        "continued_tables",
+        "boilerplate_category",
+        "nodes",
+    }
+)
+
+
+def _one_line(value: object) -> str:
+    """``value`` as text with every run of whitespace, newlines included, as one space.
+
+    A rendered value must not break its line: a newline would start what reads
+    as a new, unindented section. Titles and continued-table captions both
+    carry them (ATmega328's ``'Table 21-5.\\nStatus Codes for ...'``).
+    """
+    return " ".join(str(value).split())
+
+
+def _agent_toc_lines(nodes: list[dict[str, Any]], depth: int = 0) -> list[str]:
+    """Render a slimmed ToC as one line per section, two spaces a level.
+
+    ``Title | p.5-7 | tables=2 | continued: Table 3 | boilerplate: legal``.
+    Unknown fields are JSON-encoded, which escapes their newlines.
+    """
+    lines = []
+    for node in nodes:
+        start, end = node.get("start_page"), node.get("end_page")
+        pages = f"p.{start}" if end is None or end == start else f"p.{start}-{end}"
+        parts = [_one_line(node.get("title", "")), pages]
+        if node.get("table_count"):
+            parts.append(f"tables={node['table_count']}")
+        if node.get("continued_tables"):
+            continued = "; ".join(_one_line(t) for t in node["continued_tables"])
+            parts.append("continued: " + continued)
+        if node.get("boilerplate_category"):
+            parts.append("boilerplate: " + _one_line(node["boilerplate_category"]))
+        for key in sorted(node.keys() - _AGENT_TOC_RENDERED_FIELDS):
+            parts.append(f"{key}={json.dumps(node[key], ensure_ascii=False)}")
+        lines.append("  " * depth + " | ".join(parts))
+        lines.extend(_agent_toc_lines(node.get("nodes") or [], depth + 1))
+    return lines
+
+
+def _agent_manifest_blocks(manifest: Mapping[str, object]) -> list[str]:
+    """The text blocks ``build_datasheet`` returns, in order.
+
+    The manifest stays JSON, minus ``toc``; a non-empty ToC follows as a second
+    block of indented lines, 0.51-0.62x the JSON's characters on 14 corpus
+    documents. The manifest is re-sent on every later turn: measured on
+    2026-12-16 (architecture doc -> "The agent's ToC is indented
+    text") at 6-36% fewer prompt tokens per question with no accuracy change.
+    Keeping the JSON first and whole means a host that parses block 0 still
+    can. An empty ToC stays in the JSON, next to the ``hint`` that explains it.
+
+    ``scripts/token_economy.py`` prices these blocks, so the study counts what
+    the agent is really sent.
+    """
+    toc = manifest.get("toc")
+    if not isinstance(toc, list) or not toc:
+        return [json.dumps(dict(manifest), default=str)]
+    rest = {key: value for key, value in manifest.items() if key != "toc"}
+    return [
+        json.dumps(rest, default=str),
+        "\n".join([_AGENT_TOC_LEGEND, *_agent_toc_lines(toc)]),
+    ]
 
 
 @dataclass(frozen=True)
@@ -308,7 +390,11 @@ def create_datasheet_tool_session() -> DatasheetToolSession:
             tools_instance = target
             if previous is not None:
                 _safe_close(previous)
-            return _ok(_agent_manifest(tools_instance))
+            blocks = _agent_manifest_blocks(_agent_manifest(tools_instance))
+            return {
+                "content": [{"type": "text", "text": text} for text in blocks],
+                "is_error": False,
+            }
         except Exception as exc:
             return _err_exc(exc)
 
