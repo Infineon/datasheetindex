@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.49.1] - 2026-12-18
 
 ### Changed
 - Architecture doc, "The agent's ToC is indented text": a GPT-6 Luna
@@ -35,6 +35,9 @@ All notable changes to this project will be documented in this file.
   - Nothing adopted: openai 3.72-3.73 change Retry-After parsing and add
     Responses and agent-session surface this library does not call; ty 1.5
     raises no new findings in the default environment.
+- `benchmark/uv.lock` keeps its pins, including pymupdf 2.2, since it takes
+  security updates only. Only its record of the local `datasheetindex`
+  version is corrected (0.49.0 -> 0.49.1).
 
 ## [0.49.0] - 2026-12-16
 
