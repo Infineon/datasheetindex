@@ -11,6 +11,30 @@ All notable changes to this project will be documented in this file.
   not 90; the A/B grader passed PSoC 6 answers that swap flash and SRAM), and
   a legend hint toward `extract_table_markdown` that was tested and not
   adopted: it helped only GPT-5.1, which is being retired.
+- **Dependency refresh.** `uv lock --upgrade`: pymupdf, pymupdf-layout and
+  pymupdf4llm 2.2 -> 2.3 (MuPDF 1.28.7), openai 3.71.0 -> 3.73.0,
+  claude-agent-sdk 0.2.195 -> 0.2.199, ty 1.4.0 -> 1.5.0, ruff 0.17.7 ->
+  0.17.8, plus transitive patch and minor moves. Hooks: uv-pre-commit 0.14.0,
+  ruff v0.17.8, ty v1.5.0. No floor or cap changed.
+  - **PyMuPDF 2.3 changes the text artifact, not table counts.** Its
+    `get_text()` rework (pymupdf/PyMuPDF#5319) segments blocks more finely.
+    Built without an LLM over the 32-document corpus, 24 text artifacts
+    differ from 2.2, nearly all as block order within a page with the same
+    words. Table counts and `has_tables` are identical on every document.
+    Two visible effects: a page number that 2.2 merged into a footer block is
+    now a block of its own, and a block with no letters is never furniture,
+    so it stays in the text (ATmega328P: on all 146 even pages); and figure
+    captions lose glued-on plot labels (`DC3I Figure 5-8. ...` on LM358).
+    Consumers already get 2.3 from the unchanged `pymupdf>=2.1`; the artifact
+    cache keys on `pymupdf.VersionBind`, so cached 2.2 artifacts rebuild.
+  - **PyMuPDF 2.3's `get_text(sort=True)` drops glyphs** that plain
+    `get_text()` and `"blocks"` keep (TLE9350 page 28 loses an `8°` label and
+    a `Max.`). The library never calls `sort=True`; one real-PDF test used it
+    as an order-insensitive oracle and now compares against plain
+    `get_text()`.
+  - Nothing adopted: openai 3.72-3.73 change Retry-After parsing and add
+    Responses and agent-session surface this library does not call; ty 1.5
+    raises no new findings in the default environment.
 
 ## [0.49.0] - 2026-12-16
 

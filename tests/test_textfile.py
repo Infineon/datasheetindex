@@ -299,7 +299,7 @@ def test_real_pdf_no_false_column_detection(monkeypatch):
     """Column detection should not trigger on single-column TLE9350 datasheet.
 
     Furniture stripping is disabled here: this test's baseline is raw
-    ``get_text(sort=True)``, which includes running headers/footers, so
+    ``get_text()``, which includes running headers/footers, so
     comparing it against furniture-stripped output would fail for a reason
     unrelated to column detection -- the real TLE9350 datasheet does carry a
     running header, and scan_pages now legitimately removes it.
@@ -310,13 +310,17 @@ def test_real_pdf_no_false_column_detection(monkeypatch):
     doc = pymupdf.open(str(TLE9350_PATH))
     text_with_columns = generate_text(doc)
 
-    # Compare against sort=True baseline: for a single-column datasheet,
-    # the page marker count and content should be identical.
+    # Compare against the plain get_text() baseline: for a single-column
+    # datasheet, the page marker count and content should be identical. Not
+    # sort=True: the comparison below is order-insensitive, so sorting adds
+    # nothing, and PyMuPDF 2.3's reworked sort=True drops glyphs outright
+    # (TLE9350 page 28 loses an "8 degree" label and one "Max." that plain
+    # and "blocks" keep).
     baseline_parts: list[str] = []
     for page_idx in range(len(doc)):
         page_num = page_idx + 1
         baseline_parts.append(f"--- PAGE {page_num} ---")
-        baseline_parts.append(doc[page_idx].get_text(sort=True))
+        baseline_parts.append(doc[page_idx].get_text())
     baseline = "\n".join(baseline_parts)
     doc.close()
 
@@ -327,7 +331,7 @@ def test_real_pdf_no_false_column_detection(monkeypatch):
 
     # Content should be substantively the same -- same characters per page.
     # Block-based extraction may split or join whitespace differently from
-    # sort=True (e.g. table cells "0.64" and "-0.23" vs "0.64-0.23"), so
+    # the baseline (e.g. table cells "0.64" and "-0.23" vs "0.64-0.23"), so
     # we compare the sorted non-whitespace characters rather than word sets.
     col_pages = re.split(r"--- PAGE \d+ ---\n?", text_with_columns)[1:]
     base_pages = re.split(r"--- PAGE \d+ ---\n?", baseline)[1:]
